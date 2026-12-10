@@ -491,10 +491,11 @@ void TerminalView::launch_app(const std::string& name) {
         return;
     }
 
-    std::string app_path = "/" + apps_dir.string() + "/" + chosen.call_name + ".ppma";
-    if (ExternalItemsMenuLoader::run_external_app(nav_, path_from_utf8(app_path))) return;
-    app_path = "/" + apps_dir.string() + "/" + chosen.call_name + ".ppmp";
+    if (ExternalItemsMenuLoader::run_external_app(nav_, chosen.call_name)) return;
+
+    const std::string app_path = "/" + apps_dir.string() + "/" + chosen.call_name + ".ppmp";
     if (ExternalItemsMenuLoader::run_standalone_app(nav_, path_from_utf8(app_path))) return;
+
     write_line("failed to start " + chosen.call_name);
 }
 
