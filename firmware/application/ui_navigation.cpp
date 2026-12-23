@@ -812,6 +812,7 @@ void NavigationView::display_modal(
 }
 
 void NavigationView::free_view() {
+    EventDispatcher::cancel_touch_capture();
     // The focus_manager holds a raw pointer to the currently focused Widget.
     // It then tries to call blur() on that instance when the focus is changed.
     // This causes crashes if focused_widget has been deleted (as is the case
