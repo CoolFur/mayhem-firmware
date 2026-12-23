@@ -111,6 +111,7 @@ class MenuView : public View {
    private:
     void update_items();
     void on_tick_second();
+    void scroll_by_rows(int32_t rows);
 
     // SCROLLING
     void increment_scroll();
@@ -136,6 +137,11 @@ class MenuView : public View {
     size_t offset{0};
 
     size_t scroll_offset{0};
+    Coord touch_y{0};
+    int32_t touch_drag{0};
+    bool touch_active{false};
+    bool touch_moved{false};
+    bool touch_scrolled{false};
 };
 
 } /* namespace ui */

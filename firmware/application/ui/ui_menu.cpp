@@ -305,6 +305,29 @@ bool MenuView::set_highlighted(int32_t new_value) {
     return true;
 }
 
+void MenuView::scroll_by_rows(int32_t rows) {
+    if (rows == 0 || menu_items.empty() || displayed_max == 0) return;
+
+    const int32_t visible_index = static_cast<int32_t>(highlighted_item) - static_cast<int32_t>(offset);
+    const size_t max_offset = menu_items.size() > displayed_max ? menu_items.size() - displayed_max : 0;
+    int32_t new_offset = static_cast<int32_t>(offset) + rows;
+    if (new_offset < 0) new_offset = 0;
+    if (static_cast<size_t>(new_offset) > max_offset) new_offset = static_cast<int32_t>(max_offset);
+    if (static_cast<size_t>(new_offset) == offset) return;
+
+    offset = static_cast<size_t>(new_offset);
+    int32_t new_visible_index = visible_index;
+    if (new_visible_index < 0) new_visible_index = 0;
+    if (static_cast<size_t>(new_visible_index) >= displayed_max)
+        new_visible_index = static_cast<int32_t>(displayed_max - 1);
+    if (offset + static_cast<size_t>(new_visible_index) >= menu_items.size())
+        new_visible_index = static_cast<int32_t>(menu_items.size() - offset - 1);
+
+    highlighted_item = offset + static_cast<size_t>(new_visible_index);
+    update_items();
+    if (has_focus()) item_view(new_visible_index)->highlight();
+}
+
 uint32_t MenuView::highlighted_index() const {
     return highlighted_item;
 }
@@ -319,14 +342,67 @@ void MenuView::on_blur() {
 }
 
 bool MenuView::on_touch(const TouchEvent event) {
-    size_t i = 0;
-    for (const auto child : children_) {
-        if (i >= menu_item_views.size()) break;
-        if (child->screen_rect().contains(event.point)) {
-            return set_highlighted(i + offset);
+    auto item_at = [this](const Point point) -> size_t {
+        for (size_t i = 0; i < menu_item_views.size(); ++i) {
+            if (item_view(i)->screen_rect().contains(point)) return i + offset;
         }
-        i++;
+        return static_cast<size_t>(-1);
+    };
+
+    if (event.type == TouchEvent::Type::Start) {
+        const size_t index = item_at(event.point);
+        touch_active = index != static_cast<size_t>(-1);
+        touch_y = event.point.y();
+        touch_drag = 0;
+        touch_moved = false;
+        touch_scrolled = false;
+        if (touch_active) set_highlighted(static_cast<int32_t>(index));
+        return touch_active;
     }
+
+    if (!touch_active) return false;
+
+    if (event.type == TouchEvent::Type::Move) {
+        touch_drag += touch_y - event.point.y();
+        touch_y = event.point.y();
+        if (touch_drag >= 8 || touch_drag <= -8) touch_moved = true;
+        if (touch_drag >= static_cast<int32_t>(item_height)) {
+            const int32_t rows = touch_drag / item_height;
+            touch_drag %= item_height;
+            touch_scrolled = true;
+            scroll_by_rows(rows);
+        } else if (touch_drag <= -static_cast<int32_t>(item_height)) {
+            const int32_t rows = (-touch_drag) / item_height;
+            touch_drag += rows * item_height;
+            touch_scrolled = true;
+            scroll_by_rows(-rows);
+        }
+        return true;
+    }
+
+    if (event.type == TouchEvent::Type::End) {
+        touch_drag += touch_y - event.point.y();
+        const bool dragged = touch_moved || touch_drag >= 8 || touch_drag <= -8;
+        if (!touch_scrolled && touch_drag >= static_cast<int32_t>(item_height / 2))
+            scroll_by_rows(1);
+        else if (!touch_scrolled && touch_drag <= -static_cast<int32_t>(item_height / 2))
+            scroll_by_rows(-1);
+
+        touch_active = false;
+        touch_drag = 0;
+        touch_moved = false;
+        touch_scrolled = false;
+        if (dragged) {
+            return true;
+        }
+
+        const size_t index = item_at(event.point);
+        if (index == static_cast<size_t>(-1)) return true;
+        set_highlighted(static_cast<int32_t>(index));
+        on_key(KeyEvent::Select);
+        return true;
+    }
+
     return false;
 }
 

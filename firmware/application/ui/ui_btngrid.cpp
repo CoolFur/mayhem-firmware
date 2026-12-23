@@ -318,6 +318,80 @@ bool BtnGridView::set_highlighted(int32_t new_value, bool force_update) {
     return true;
 }
 
+bool BtnGridView::on_child_touch(Widget* child, const TouchEvent event) {
+    if (event.type == TouchEvent::Type::Start) {
+        for (size_t i = 0; i < menu_item_views.size(); ++i) {
+            if (menu_item_views[i].get() == child) {
+                touch_y_ = event.point.y();
+                touch_drag_ = 0;
+                touch_scrolled_ = false;
+                touch_index_ = i;
+                set_highlighted(static_cast<int32_t>(i + offset));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (event.type == TouchEvent::Type::Move) {
+        touch_drag_ += touch_y_ - event.point.y();
+        touch_y_ = event.point.y();
+        if (touch_drag_ >= button_h) {
+            const int32_t rows = touch_drag_ / button_h;
+            touch_drag_ %= button_h;
+            touch_scrolled_ = true;
+            scroll_by_rows(rows);
+        } else if (touch_drag_ <= -button_h) {
+            const int32_t rows = (-touch_drag_) / button_h;
+            touch_drag_ += rows * button_h;
+            touch_scrolled_ = true;
+            scroll_by_rows(-rows);
+        }
+        return touch_scrolled_;
+    }
+
+    if (event.type == TouchEvent::Type::End) {
+        touch_drag_ += touch_y_ - event.point.y();
+        touch_y_ = event.point.y();
+        const size_t old_offset = offset;
+        if (!touch_scrolled_ && touch_drag_ >= button_h / 2)
+            scroll_by_rows(1);
+        else if (!touch_scrolled_ && touch_drag_ <= -button_h / 2)
+            scroll_by_rows(-1);
+        const bool changed_selection = highlighted_item != offset + touch_index_;
+        const bool scrolled = touch_scrolled_ || offset != old_offset;
+        touch_drag_ = 0;
+        touch_scrolled_ = false;
+        return scrolled || changed_selection;
+    }
+
+    return false;
+}
+
+void BtnGridView::scroll_by_rows(int32_t rows) {
+    if (rows == 0 || menu_items.empty() || displayed_max == 0) return;
+
+    const int32_t visible_index = static_cast<int32_t>(highlighted_item) - static_cast<int32_t>(offset);
+    const size_t max_offset = menu_items.size() > displayed_max ? menu_items.size() - displayed_max : 0;
+    int32_t new_offset = static_cast<int32_t>(offset) + rows * rows_;
+    if (new_offset < 0) new_offset = 0;
+    if (static_cast<size_t>(new_offset) > max_offset) new_offset = static_cast<int32_t>(max_offset);
+
+    if (static_cast<size_t>(new_offset) == offset) return;
+    offset = static_cast<size_t>(new_offset);
+
+    // Keep the focused tile in the same grid cell while the visible items move.
+    int32_t new_visible_index = visible_index;
+    if (new_visible_index < 0) new_visible_index = 0;
+    if (static_cast<size_t>(new_visible_index) >= displayed_max) new_visible_index = static_cast<int32_t>(displayed_max - 1);
+    if (offset + static_cast<size_t>(new_visible_index) >= menu_items.size())
+        new_visible_index = static_cast<int32_t>(menu_items.size() - offset - 1);
+    highlighted_item = offset + static_cast<size_t>(new_visible_index);
+    update_items();
+    if (drawn()) item_view(new_visible_index)->focus();
+    show_hide_arrows();
+}
+
 uint32_t BtnGridView::highlighted_index() {
     return highlighted_item;
 }

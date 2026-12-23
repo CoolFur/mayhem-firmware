@@ -86,6 +86,7 @@ class BtnGridView : public View {
     void on_hide() override;
     bool on_key(const KeyEvent event) override;
     bool on_encoder(const EncoderEvent event) override;
+    bool on_child_touch(Widget* child, const TouchEvent event) override;
     bool blacklisted_app(GridItem new_item);
 
     void reload_items();
@@ -121,6 +122,12 @@ class BtnGridView : public View {
     size_t highlighted_item{0};
     size_t offset{0};
     SignalToken sd_card_status_signal_token{};
+
+    void scroll_by_rows(int32_t rows);
+    Coord touch_y_{0};
+    int32_t touch_drag_{0};
+    size_t touch_index_{0};
+    bool touch_scrolled_{false};
 };
 
 } /* namespace ui */
