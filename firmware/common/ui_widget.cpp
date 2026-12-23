@@ -1499,17 +1499,33 @@ bool NewButton::on_keyboard(const KeyboardEvent key) {
 bool NewButton::on_touch(const TouchEvent event) {
     switch (event.type) {
         case TouchEvent::Type::Start:
-            set_highlighted(true);
-            set_dirty();
-            return true;
-
-        case TouchEvent::Type::End:
-            set_highlighted(false);
-            set_dirty();
-            if (on_select) {
-                on_select();
+            touch_moved_ = false;
+            parent_handles_touch_ = parent() && parent()->on_child_touch(this, event);
+            if (!parent_handles_touch_) {
+                set_highlighted(true);
+                set_dirty();
             }
             return true;
+
+        case TouchEvent::Type::Move: {
+            if (parent_handles_touch_)
+                touch_moved_ |= parent()->on_child_touch(this, event);
+            return true;
+        }
+
+        case TouchEvent::Type::End: {
+            if (parent_handles_touch_) {
+                touch_moved_ |= parent()->on_child_touch(this, event);
+            } else {
+                set_highlighted(false);
+                set_dirty();
+            }
+            const bool select = on_select && !touch_moved_ &&
+                                (parent_handles_touch_ || screen_rect().contains(event.point));
+            parent_handles_touch_ = false;
+            if (select) on_select();
+            return true;
+        }
 
         default:
             return false;

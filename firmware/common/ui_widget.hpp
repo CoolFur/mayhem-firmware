@@ -108,6 +108,11 @@ class Widget {
     virtual bool on_key(const KeyEvent event);
     virtual bool on_encoder(const EncoderEvent event);
     virtual bool on_touch(const TouchEvent event);
+    virtual bool on_child_touch(Widget* child, const TouchEvent event) {
+        (void)child;
+        (void)event;
+        return false;
+    }
     virtual bool on_keyboard(const KeyboardEvent event);
     virtual const std::vector<Widget*>& children() const;
 
@@ -543,6 +548,8 @@ class NewButton : public Widget {
     std::string text_;
     const Bitmap* bitmap_;
     bool vertical_center_{false};
+    bool touch_moved_{false};
+    bool parent_handles_touch_{false};
 };
 
 class Image : public Widget {
